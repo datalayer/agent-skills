@@ -6,6 +6,12 @@
 
 # Changelog
 
+## 1.6.0
+
+4 December 2026.
+
+- **`run_skill_script` answers what a script printed once, as `stdout`.** `ScriptExecutionResult` has no `output` field any more: it repeated `stdout` (or `stderr`), so every printed result was in the model's context twice. A script that printed nothing answers the results it displayed as `stdout`, and a programmatic script what it returned, as before. `stderr`, `error`, `code_error`, `execution_error` and `exit_code` are unchanged.
+
 ## 1.5.0
 
 18 November 2026.
