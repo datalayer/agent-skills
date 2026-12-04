@@ -4,6 +4,7 @@
 
 """Tests for pydantic-ai SkillsToolset integration."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -451,7 +452,8 @@ Instructions for skill two.
         )
 
         assert result["success"] is True
-        assert result["output"] == "ok"
+        assert result["stdout"] == "ok"
+        assert "output" not in result
 
     @pytest.mark.asyncio
     async def test_run_skill_script_exit_code_two_guidance(self, tmp_path: Path):
@@ -633,7 +635,30 @@ Instructions for skill two.
             )
 
             assert output["success"] is True
-            assert output["output"] == "ok"
+            assert output["stdout"] == "ok"
+            assert "output" not in output
+
+        @pytest.mark.asyncio
+        async def test_executor_answers_printed_output_once(self, tmp_path: Path):
+            script_path = tmp_path / "script.py"
+            script_path.write_text("print('row')")
+            printed = "row\n" * 500
+            result = ExecutionResult(
+                logs=Logs(
+                    stdout=[OutputMessage(line=printed, timestamp=0.0, error=False)],
+                    stderr=[OutputMessage(line="warn", timestamp=0.0, error=True)],
+                )
+            )
+            executor = SandboxExecutor(CodeSandboxClient(self.DummySandbox(result)))
+
+            output = await executor.execute(
+                skill_name="test-skill", script_name="run", script_path=script_path, args=[]
+            )
+
+            assert output["stdout"] == printed
+            assert output["stderr"] == "warn"
+            assert "output" not in output
+            assert json.dumps(output).count("row") == printed.count("row")
 
         @pytest.mark.asyncio
         async def test_executor_returns_code_error(self, tmp_path: Path):
@@ -656,6 +681,7 @@ Instructions for skill two.
             assert output["code_error"] is not None
             assert output["code_error"]["name"] == "ValueError"
             assert output["code_error"]["value"] == "bad"
+            assert "output" not in output
 
         @pytest.mark.asyncio
         async def test_executor_raises_on_execution_failure(self, tmp_path: Path):

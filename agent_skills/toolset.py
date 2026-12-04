@@ -94,8 +94,8 @@ class ScriptExecutionResult(TypedDict, total=False):
     # Success indicator
     success: bool
 
-    # Output from the script
-    output: str
+    # What the script printed (else the results it displayed, or what a
+    # programmatic script returned), once: there is no "output" twin of it.
     stdout: str
     stderr: str
 
@@ -154,7 +154,7 @@ class SkillScriptExecutorProtocol(Protocol):
             timeout: Execution timeout in seconds.
 
         Returns:
-            ScriptExecutionResult with output, exit_code, and error details.
+            ScriptExecutionResult with stdout, stderr, exit_code, and error details.
         """
         ...
 
@@ -180,7 +180,6 @@ def _outcome_to_script_result(outcome: Any) -> ScriptExecutionResult:
         message = outcome.execution_error or "Sandbox execution failed"
         return ScriptExecutionResult(
             success=False,
-            output=stderr or stdout,
             stdout=stdout,
             stderr=stderr,
             execution_ok=False,
@@ -199,7 +198,6 @@ def _outcome_to_script_result(outcome: Any) -> ScriptExecutionResult:
         }
         return ScriptExecutionResult(
             success=False,
-            output=stderr or stdout,
             stdout=stdout,
             stderr=stderr,
             execution_ok=True,
@@ -213,7 +211,6 @@ def _outcome_to_script_result(outcome: Any) -> ScriptExecutionResult:
     if outcome.exit_code is not None and outcome.exit_code != 0:
         return ScriptExecutionResult(
             success=False,
-            output=stderr or stdout,
             stdout=stdout,
             stderr=stderr,
             execution_ok=True,
@@ -223,13 +220,11 @@ def _outcome_to_script_result(outcome: Any) -> ScriptExecutionResult:
             error=f"Script exited with code {outcome.exit_code}",
         )
 
-    # Success.
-    output = stdout
-    if not output and outcome.results:
-        output = "\n".join(outcome.results)
+    # Success: what it printed, else the results it displayed, once.
+    if not stdout and outcome.results:
+        stdout = "\n".join(outcome.results)
     return ScriptExecutionResult(
         success=True,
-        output=output,
         stdout=stdout,
         stderr=stderr,
         execution_ok=True,
@@ -282,7 +277,7 @@ class SandboxExecutor:
             timeout: Execution timeout (uses default if None).
 
         Returns:
-            ScriptExecutionResult with output, exit_code, and error details.
+            ScriptExecutionResult with stdout, stderr, exit_code, and error details.
         """
         timeout = timeout or self.default_timeout
 
@@ -318,7 +313,6 @@ class SandboxExecutor:
         except asyncio.TimeoutError:
             return ScriptExecutionResult(
                 success=False,
-                output="",
                 stdout="",
                 stderr="",
                 execution_ok=False,
@@ -330,7 +324,6 @@ class SandboxExecutor:
         except Exception as e:
             return ScriptExecutionResult(
                 success=False,
-                output="",
                 stdout="",
                 stderr=str(e),
                 execution_ok=False,
@@ -2007,13 +2000,12 @@ if PYDANTIC_AI_AVAILABLE:
             """Run a skill script.
 
             Returns:
-                ScriptExecutionResult with output, exit_code, and error details.
+                ScriptExecutionResult with stdout, stderr, exit_code, and error details.
             """
             skill, skill_error = self._resolve_skill(skill_name)
             if not skill:
                 return ScriptExecutionResult(
                     success=False,
-                    output="",
                     stdout="",
                     stderr="",
                     execution_ok=False,
@@ -2028,7 +2020,6 @@ if PYDANTIC_AI_AVAILABLE:
             if not script:
                 return ScriptExecutionResult(
                     success=False,
-                    output="",
                     stdout="",
                     stderr="",
                     execution_ok=False,
@@ -2046,7 +2037,6 @@ if PYDANTIC_AI_AVAILABLE:
                     if script_callable is None:
                         return ScriptExecutionResult(
                             success=False,
-                            output="",
                             stdout="",
                             stderr="",
                             execution_ok=False,
@@ -2065,7 +2055,6 @@ if PYDANTIC_AI_AVAILABLE:
                     )
                     return ScriptExecutionResult(
                         success=True,
-                        output=output,
                         stdout=output,
                         stderr="",
                         execution_ok=True,
@@ -2161,7 +2150,6 @@ if PYDANTIC_AI_AVAILABLE:
                 else:
                     return ScriptExecutionResult(
                         success=False,
-                        output="",
                         stdout="",
                         stderr="",
                         execution_ok=False,
@@ -2173,7 +2161,6 @@ if PYDANTIC_AI_AVAILABLE:
             except TimeoutError as e:
                 return ScriptExecutionResult(
                     success=False,
-                    output="",
                     stdout="",
                     stderr="",
                     execution_ok=False,
@@ -2185,7 +2172,6 @@ if PYDANTIC_AI_AVAILABLE:
             except Exception as e:
                 return ScriptExecutionResult(
                     success=False,
-                    output="",
                     stdout="",
                     stderr=str(e),
                     execution_ok=False,
